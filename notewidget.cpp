@@ -23,6 +23,7 @@
 #include <QPalette>
 #include <QTextBlock>
 #include <QTextBlockFormat>
+#include <QTextFragment>
 #include <QTextFrameFormat>
 #include <QTextLength>
 #include <QTextTable>
@@ -769,6 +770,36 @@ bool NoteWidget::load()
     QString content = doc.toString(-1);
     m_textEdit->setHtml(content);
     restoreNoteFont(doc);
+
+    // setHtml() 会把光标的输入颜色重置为黑色，即使正文片段仍保留原来的颜色。
+    // 从已保存的正文格式恢复输入颜色，避免重开后工具栏和后续输入变黑。
+    bool penRestored = false;
+    for (QTextBlock block = m_textEdit->document()->begin(); block.isValid() && !penRestored; block = block.next())
+    {
+        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it)
+        {
+            QTextFragment fragment = it.fragment();
+            if (!fragment.isValid() || fragment.text().isEmpty() ||
+                !fragment.charFormat().hasProperty(QTextFormat::ForegroundBrush))
+            {
+                continue;
+            }
+
+            QColor color = fragment.charFormat().foreground().color();
+            if (color.isValid())
+            {
+                QTextCharFormat format;
+                format.setForeground(color);
+                m_textEdit->mergeCurrentCharFormat(format);
+                penRestored = true;
+            }
+            if (penRestored)
+            {
+                break;
+            }
+        }
+    }
+
     m_textEdit->refreshImageResources();
     m_textEdit->refreshChecklistFormats();
     m_textEdit->refreshCodeBlockFormats();
