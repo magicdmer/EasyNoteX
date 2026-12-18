@@ -75,6 +75,8 @@ private slots:
     void sltUpdateStructureButtons();
 
 private:
+    QByteArray htmlContent();
+    bool writeFile(const QString &filePath, const QByteArray &content);
     void buildToolbar();
     QIcon tableButtonIcon() const;
     QIcon checklistButtonIcon() const;
@@ -97,7 +99,6 @@ private:
     QString m_group;
     QTimer* m_typingTimer;
     bool m_textChanged;
-    QString m_filterText;
     QShortcut* m_tableShortcut;
     QShortcut* m_checklistShortcut;
     QShortcut* m_codeBlockShortcut;

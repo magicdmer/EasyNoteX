@@ -1159,7 +1159,8 @@ void MainWindow::sltActionSaveToHtml()
     }
 
     NoteWidget* widget = (NoteWidget*)ui->tabWidgetNote->widget(index);
-    widget->save(filePath);
+    if (widget && !widget->save(filePath))
+        QMessageBox::warning(this, tr("提示"), tr("文件另存为失败：%1").arg(filePath));
 }
 
 void MainWindow::sltActionSaveToText()
@@ -1174,7 +1175,8 @@ void MainWindow::sltActionSaveToText()
     }
 
     NoteWidget* widget = (NoteWidget*)ui->tabWidgetNote->widget(index);
-    widget->save(filePath, 1);
+    if (widget && !widget->save(filePath, 1))
+        QMessageBox::warning(this, tr("提示"), tr("文件另存为失败：%1").arg(filePath));
 }
 
 void MainWindow::sltHotKey()

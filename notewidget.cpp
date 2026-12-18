@@ -3,6 +3,7 @@
 #include "helpfunc.h"
 #include <QApplication>
 #include <QFile>
+#include <QSaveFile>
 #include <QSettings>
 #include <QDomDocument>
 #include <QImage>
@@ -400,27 +401,13 @@ void NoteWidget::buildToolbar()
 
 void NoteWidget::sltFilterEntries()
 {
-    if (m_textEdit->toPlainText().isEmpty())
-    {
-        m_textChanged = false;
-        return;
-    }
-
-    if (m_filterText.count(" ") == m_filterText.size())
-    {
-        m_textChanged = false;
-        return;
-    }
-
-    save();
-
-    m_textChanged = false;
+    if (m_textChanged && !isEmpty())
+        save();
 }
 
 void NoteWidget::sltTextChanged()
 {
     m_textChanged = true;
-    m_filterText = m_textEdit->toPlainText();
     m_typingTimer->start( 10000 );
 }
 
@@ -858,11 +845,15 @@ void NoteWidget::restoreNoteFont(const QDomDocument& doc)
 
 bool NoteWidget::save()
 {
-    if (m_filePath.isEmpty())
-    {
+    if (m_filePath.isEmpty() || !writeFile(m_filePath, htmlContent()))
         return false;
-    }
 
+    m_textChanged = false;
+    return true;
+}
+
+QByteArray NoteWidget::htmlContent()
+{
     QString fileContent = removeInvalidRichTextChars(m_textEdit->toHtml());
 
     QDomDocument doc;
@@ -894,16 +885,17 @@ bool NoteWidget::save()
         contentArray = fileContent.toUtf8();
     }
 
-    QFile file(m_filePath);
-    if (!file.open(QIODevice::WriteOnly))
-    {
+    return contentArray;
+}
+
+bool NoteWidget::writeFile(const QString &filePath, const QByteArray &content)
+{
+    QSaveFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size())
         return false;
-    }
 
-    file.write(contentArray);
-    file.close();
-
-    return true;
+    // Qt 5.11 下缓冲写入可能在 flush 时才报告短写，失败时不能提交临时文件。
+    return file.flush() && file.commit();
 }
 
 bool NoteWidget::setFile(QString &fileName)
@@ -963,27 +955,7 @@ bool NoteWidget::find(QString &text, QTextDocument::FindFlags flags)
 
 bool NoteWidget::save(QString& filePath, int type)
 {
-    if (!type)
-    {
-        save();
-        QFile::copy(m_filePath, filePath);
-    }
-    else
-    {
-        QString fileContent;
-        fileContent = m_textEdit->toPlainText();
-
-        QFile file(filePath);
-        if (!file.open(QIODevice::WriteOnly))
-        {
-            return false;
-        }
-
-        file.write(fileContent.toUtf8());
-        file.close();
-    }
-
-    return true;
+    return writeFile(filePath, type ? m_textEdit->toPlainText().toUtf8() : htmlContent());
 }
 
 void NoteWidget::setTextFont(QFont &font)
