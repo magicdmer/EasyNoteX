@@ -84,6 +84,7 @@ private:
     QIcon horizontalRuleButtonIcon() const;
     void applyCharFormatToWholeNote(const QTextCharFormat& fmt);
     QString removeInvalidRichTextChars(const QString& text) const;
+    bool parseRichText(QDomDocument &doc, const QString &html);
     void removeRichTextSourceWhitespace(QDomNode node);
     void restoreNoteFont(const QDomDocument& doc);
     void writePaperToHtml(const QColor& color);

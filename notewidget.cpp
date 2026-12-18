@@ -6,6 +6,7 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QDomDocument>
+#include <QXmlSimpleReader>
 #include <QImage>
 #include <QDir>
 #include <QBuffer>
@@ -119,6 +120,21 @@ QIcon NoteWidget::horizontalRuleButtonIcon() const
     painter.end();
 
     return QIcon(pix);
+}
+
+bool NoteWidget::parseRichText(QDomDocument &doc, const QString &html)
+{
+    // 默认 DOM 解析会丢弃相邻图片之间的纯空格。先保留空白，再清理源码缩进换行。
+    QXmlInputSource source;
+    source.setData(html);
+    QXmlSimpleReader reader;
+    reader.setFeature(QStringLiteral("http://xml.org/sax/features/namespaces"), false);
+    reader.setFeature(QStringLiteral("http://trolltech.com/xml/features/report-whitespace-only-CharData"), true);
+    if (!doc.setContent(&source, &reader))
+        return false;
+
+    removeRichTextSourceWhitespace(doc);
+    return true;
 }
 
 void NoteWidget::removeRichTextSourceWhitespace(QDomNode node)
@@ -720,7 +736,7 @@ bool NoteWidget::load()
     file.close();
 
     QDomDocument doc;
-    if (!doc.setContent(fileContent.toUtf8()))
+    if (!parseRichText(doc, fileContent))
     {
         m_textEdit->setHtml(fileContent);
         m_textEdit->refreshImageResources();
@@ -753,7 +769,6 @@ bool NoteWidget::load()
         imgEle.setAttribute("src",url);
     }
 
-    removeRichTextSourceWhitespace(doc);
     QString content = doc.toString(-1);
     m_textEdit->setHtml(content);
     restoreNoteFont(doc);
@@ -858,7 +873,7 @@ QByteArray NoteWidget::htmlContent()
 
     QDomDocument doc;
     QByteArray contentArray;
-    if (doc.setContent(fileContent.toUtf8()))
+    if (parseRichText(doc, fileContent))
     {
         QDomNodeList imgNodeList = doc.elementsByTagName("img");
         for (int i = 0; i < imgNodeList.count(); i++)
@@ -877,7 +892,6 @@ QByteArray NoteWidget::htmlContent()
             imgEle.setAttribute("src","data:image/png;base64," + imageBase64);
         }
 
-        removeRichTextSourceWhitespace(doc);
         contentArray = doc.toByteArray(-1);
     }
     else
@@ -1008,7 +1022,7 @@ void NoteWidget::writePaperToHtml(const QColor& color)
     QString fileContent = removeInvalidRichTextChars(m_textEdit->toHtml());
 
     QDomDocument doc;
-    if (!doc.setContent(fileContent.toUtf8()))
+    if (!parseRichText(doc, fileContent))
     {
         return;
     }
@@ -1022,7 +1036,6 @@ void NoteWidget::writePaperToHtml(const QColor& color)
     QDomElement bodyEle = bodyNodeList.at(0).toElement();
     bodyEle.setAttribute("bgcolor", color.name());
 
-    removeRichTextSourceWhitespace(doc);
     m_textEdit->setHtml(doc.toString(-1));
     m_textEdit->refreshImageResources();
     m_textEdit->refreshChecklistFormats();
